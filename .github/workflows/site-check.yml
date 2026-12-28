@@ -1,0 +1,36 @@
+name: site-check
+on:
+  workflow_dispatch:
+    inputs:
+      batches:
+        description: 'JSON array of batch names'
+        required: true
+        default: '["sample"]'
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        batch: ${{ fromJSON(inputs.batches) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: scan
+        run: python3 scan_origin.py batches/${{ matrix.batch }}.txt hits_${{ matrix.batch }}.jsonl 350 3
+      - name: dump
+        if: always()
+        run: |
+          echo "B64_BEGIN"
+          test -f hits_${{ matrix.batch }}.jsonl && base64 -w0 hits_${{ matrix.batch }}.jsonl || true
+          echo
+          echo "B64_END"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hits-${{ matrix.batch }}
+          path: hits_${{ matrix.batch }}.jsonl
+          if-no-files-found: ignore
